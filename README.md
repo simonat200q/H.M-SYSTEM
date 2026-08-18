@@ -1,7 +1,24 @@
 
 from tkinter.ttk import *
 from tkinter import *
+import hashlib
+import hmac
 import os
+
+# Administrator credentials are read from the environment:
+#   HMS_ADMIN_USERNAME        - the administrator user name
+#   HMS_ADMIN_PASSWORD_SHA256 - hex SHA-256 digest of the administrator password
+ADMIN_USERNAME_ENV = "HMS_ADMIN_USERNAME"
+ADMIN_PASSWORD_HASH_ENV = "HMS_ADMIN_PASSWORD_SHA256"
+
+
+def field(value):
+    """Return value with record delimiters removed so it cannot forge new records."""
+    text = str(value)
+    for char in (",", "\n", "\r"):
+        text = text.replace(char, " ")
+    return text.strip()
+
 
 file_names = ["inouttime.txt", "leave_applications.txt", "room_info_boys.txt", "room_info_girls.txt", "student_info.txt", "room_info_others.txt", "visitor_info.txt"]
 
@@ -298,19 +315,19 @@ def main():
                     bed3 = "B3"
                 f1 = open("student_info.txt", "a")
                 f2 = open(file_name,"a")
-                n = str(fir_name_entry.get()) + " "
-                b = str(r4.get()).upper()
-                ln = str(last_name_entry.get()).lower()
-                f = str(fathr_name_entry.get()).lower()
-                m = str(mther_name_entry.get()).lower()
-                d = str(dob_entry.get()).lower()
-                add = str(addrs_entry.get()).lower()
-                c = str(cont_entry.get()).lower()
-                e = str(email_entry.get())
-                w = str(place_entry.get()).lower()
-                v = str(vehicle_entry.get()).lower()
+                n = field(fir_name_entry.get()) + " "
+                b = field(r4.get()).upper()
+                ln = field(last_name_entry.get()).lower()
+                f = field(fathr_name_entry.get()).lower()
+                m = field(mther_name_entry.get()).lower()
+                d = field(dob_entry.get()).lower()
+                add = field(addrs_entry.get()).lower()
+                c = field(cont_entry.get()).lower()
+                e = field(email_entry.get())
+                w = field(place_entry.get()).lower()
+                v = field(vehicle_entry.get()).lower()
                 da = date().lower()
-                rom = str(r2.get()).lower()
+                rom = field(r2.get()).lower()
                 f1.write(
                     c + "," + n + ln + "," + f + "," + m + "," + d + "," + e + "," + w + "," + v + "," + da + "," + b + "," + rom + "," + "\n")
                 f1.close()
@@ -404,7 +421,7 @@ def main():
         def add():
             file_name = ""
             bed1 = bed2 = bed3 = None
-            r = (rm_n_entry.get())
+            r = field(rm_n_entry.get())
             if G==1:
                 bed1 = "B1"
                 bed2 = "B2"
@@ -468,8 +485,8 @@ def main():
         purpose_entry.place(x=620, y=270)
 
         def save1():
-            Id = str(out_time_entry.get())
-            pur1 = str(purpose_entry.get())
+            Id = field(out_time_entry.get())
+            pur1 = field(purpose_entry.get())
             t = date()
             f1 = open("inouttime.txt", "a")
             f1.write(Id + "," + pur1 + "," + t + "," + "OUTTIME" + "," + "REMARK" + "\n")
@@ -497,7 +514,7 @@ def main():
         ot_entry_entry.place(x=680, y=550)
 
         def search_outtime():
-            s_id = str(in_time_entry.get())
+            s_id = field(in_time_entry.get())
             fobj = open("inouttime.txt", "r")
             fdata_ls = fobj.readlines()
             count = 1
@@ -519,8 +536,8 @@ def main():
                 ot.place(x=680, y=550)
 
         def save2():
-            sel_opt = str(r_sel.get())
-            s_id = str(in_time_entry.get())
+            sel_opt = field(r_sel.get())
+            s_id = field(in_time_entry.get())
             fobj = open("inouttime.txt", "r")
             fdata_ls = fobj.readlines()
             fobj.close()
@@ -596,12 +613,12 @@ def main():
                 st_name_entry.place(x=1250, y=200)
 
             def add_visitor():
-                vn = str(v_name_entry.get())
-                vcon = str(v_contact_entry.get())
-                vr = str(v_reason_entry.get())
-                vadd = str(v_address_entry.get())
-                sn = str(st_name_entry.get())
-                d = str(date())
+                vn = field(v_name_entry.get())
+                vcon = field(v_contact_entry.get())
+                vr = field(v_reason_entry.get())
+                vadd = field(v_address_entry.get())
+                sn = field(st_name_entry.get())
+                d = field(date())
                 fp = open("visitor_info.txt", "a")
                 fp.write(sn + "," + vn + "," + vcon + "," + vr + "," + vadd + "," + d + "," + "\n")
                 fp.close()
@@ -611,7 +628,7 @@ def main():
 
             reset_btn = Button(base, text="Reset", font=("Arial 20 bold"), command=reset)
             reset_btn.place(x=1340, y=280)
-            s_n = str(st_name_entry.get())
+            s_n = field(st_name_entry.get())
             fobj = open("student_info.txt", "r")
             fdata_ls = fobj.readlines()
             count = 1
@@ -803,12 +820,12 @@ def main():
         date_entry.place(x=700, y=500)
 
         def leave_info():
-            i = str(id_entry.get())
-            n = str(n_entry.get())
-            r = str(r_entry.get())
-            m = str(m_entry.get())
-            reas = str(reason_entry.get())
-            rdate = str(date_entry.get())
+            i = field(id_entry.get())
+            n = field(n_entry.get())
+            r = field(r_entry.get())
+            m = field(m_entry.get())
+            reas = field(reason_entry.get())
+            rdate = field(date_entry.get())
             current_date = date()
             fopen = open("leave_applications.txt", "a")
             fopen.write(i + "," + n + "," + r + "," + m + "," + reas + "," + current_date + "," + rdate + "," + "\n")
@@ -848,20 +865,31 @@ user_entry.focus()
 
 password = Label(base, text="Password", font=("Arial 25 bold"), bg="silver", fg="black")
 password.place(x=470, y=350)
-pass_entry = Entry(base, width=17, font="Arial 20")
+pass_entry = Entry(base, width=17, font="Arial 20", show="*")
 pass_entry.place(x=650, y=355)
+
+def password_matches(candidate, expected_hash):
+    digest = hashlib.sha256(candidate.encode("utf-8")).hexdigest()
+    return hmac.compare_digest(digest, expected_hash.strip().lower())
+
 
 def login():
     id = str(user_entry.get())
     key = str(pass_entry.get())
-    if id == "ASEMOTA JASON" and key == "PASSWORD1":
+    expected_user = os.environ.get(ADMIN_USERNAME_ENV, "")
+    expected_hash = os.environ.get(ADMIN_PASSWORD_HASH_ENV, "")
+    user_entry.focus()
+    user_entry.delete(0, END)
+    pass_entry.delete(0, END)
+    if not expected_user or not expected_hash:
+        message = "LOGIN NOT CONFIGURED"
+    elif hmac.compare_digest(id, expected_user) and password_matches(key, expected_hash):
         main()
+        return
     else:
-        user_entry.focus()
-        user_entry.delete(0, END)
-        pass_entry.delete(0, END)
-        fail = Label(base, text="INCORRECT PASSWORD", font=("Arial 30 bold"), bg="silver", fg="red")
-        fail.place(x=450, y=540)
+        message = "INCORRECT USERNAME OR PASSWORD"
+    fail = Label(base, text=message, font=("Arial 20 bold"), bg="silver", fg="red")
+    fail.place(x=450, y=540)
  
 
 login_btn = Button(base, text="Login", font=("Arial 25 bold"), bg="blue", fg="white", command=login)
