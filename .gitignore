@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+inouttime.txt
+leave_applications.txt
+student_info.txt
+visitor_info.txt
+room_info_boys.txt
+room_info_girls.txt
+room_info_others.txt
