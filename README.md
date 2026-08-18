@@ -1,20 +1,75 @@
 
 from tkinter.ttk import *
 from tkinter import *
+from tkinter import messagebox
 import os
+import sys
+import tempfile
+import traceback
 
 file_names = ["inouttime.txt", "leave_applications.txt", "room_info_boys.txt", "room_info_girls.txt", "student_info.txt", "room_info_others.txt", "visitor_info.txt"]
 
 for file_name in file_names:
-    if not os.path.exists(file_name):
-        try:
-            with open(file_name, "x") as fp:
-                pass  # File created successfully
-        except FileExistsError:
-            print(f"File {file_name} already exists.")
-    else:
-        print(f"File {file_name} already exists.")
+    try:
+        with open(file_name, "a"):
+            pass
+    except OSError as exc:
+        raise SystemExit(f"Cannot open or create data file {file_name}: {exc}") from exc
 
+
+GENDER_ROOMS = {
+    1: ("room_info_boys.txt", ("B1", "B2", "B3")),
+    2: ("room_info_girls.txt", ("G1", "G2", "G3")),
+    0: ("room_info_others.txt", ("O1", "O2", "O3")),
+}
+DEFAULT_GENDER = 1
+
+
+def room_file_for(gender):
+    """Room file and bed labels for a gender code, falling back to the default."""
+    return GENDER_ROOMS.get(gender, GENDER_ROOMS[DEFAULT_GENDER])
+
+
+def report_error(action, exc):
+    traceback.print_exception(type(exc), exc, exc.__traceback__)
+    messagebox.showerror("Hostel Management System", f"{action} failed:\n{exc}")
+
+
+def read_lines(path):
+    with open(path, "r") as fp:
+        return fp.readlines()
+
+
+def append_line(path, text):
+    with open(path, "a") as fp:
+        fp.write(text)
+
+
+def rewrite_lines(path, lines):
+    """Rewrite path atomically so a failure mid-write cannot destroy existing records."""
+    directory = os.path.dirname(os.path.abspath(path))
+    fd, tmp_path = tempfile.mkstemp(dir=directory, prefix=".hms-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as fp:
+            fp.writelines(lines)
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def parse_record(path, line, min_fields):
+    """Split a stored record, returning None for blank or truncated lines."""
+    if not line.strip():
+        return None
+    fields = line.rstrip("\n").split(",")
+    if len(fields) < min_fields:
+        print(f"Skipping malformed record in {path}: {line!r}", file=sys.stderr)
+        return None
+    return fields
 
 
 def date():
@@ -27,6 +82,15 @@ def date():
     return s1 #returns Current Date And Time In String
 
 base = Tk()
+
+
+def report_callback_exception(exc_type, exc_value, exc_tb):
+    """Surface callback failures instead of letting Tk discard them to the console."""
+    traceback.print_exception(exc_type, exc_value, exc_tb)
+    messagebox.showerror("Hostel Management System", f"Unexpected error:\n{exc_value}")
+
+
+base.report_callback_exception = report_callback_exception
 base.title("HOSTEL MANAGEMENT SYSTEM")
 base.geometry(f'{1535}x{790}+{0}+{0}')
 heading = Label(base, text="HOSTEL MANAGEMENT SYSTEM", font=("Arial 30 bold"), bg="darkblue", fg="white", padx=490, pady=20)
@@ -137,35 +201,18 @@ def main():
             room = Label(base, text=x, font=("Arial 15 bold"), bg="dark slate grey", fg="white")
             room.place(x=1005, y=150)
             global G
-            bed1 = None
-            bed2 = None
-            bed3 = None
-            if G == 1:
-                f1 = open("room_info_boys.txt","r")
-                bed1 = "B1"
-                bed2 = "B2"
-                bed3 = "B3"
-            elif G==2:
-                f1 = open("room_info_girls.txt","r")
-                bed1 = "G1"
-                bed2 = "G2"
-                bed3 = "G3"
-            elif G==0:
-                f1 = open("room_info_others.txt","r")
-                bed1 = "O1"
-                bed2 = "O2"
-                bed3 = "O3"
-            else:
-                file_name = "room_info_boys.txt"
-                bed1 = "B1"
-                bed2 = "B2"
-                bed3 = "B3"
-            all_lines = f1.readlines()
+            file_name, (bed1, bed2, bed3) = room_file_for(G)
+            try:
+                all_lines = read_lines(file_name)
+            except OSError as exc:
+                report_error(f"Reading {file_name}", exc)
+                return
             count = 1
             rooms = []
             for i in all_lines:
-                temp1 = str(i)
-                one_line = temp1.split(',')
+                one_line = parse_record(file_name, i, 4)
+                if one_line is None:
+                    continue
                 if one_line[1] == bed1 and one_line[2] == bed2 and one_line[3] == bed3:
                     temp = []
                     count = 2
@@ -252,7 +299,6 @@ def main():
                     if flag >= 8:
                         break
                     flag = flag + 1
-            f1.close()
 
             c1 = Canvas(base, height=2, width=600)
             c1.place(x=1000, y=550)
@@ -272,32 +318,7 @@ def main():
             r7.place(x=1350,y=610)
             def student():
                 global G
-                bed1 = None
-                bed2 = None
-                bed3 = None
-                file_name = None
-                if G == 1:
-                    file_name = "room_info_boys.txt"
-                    bed1 = "B1"
-                    bed2 = "B2"
-                    bed3 = "B3"
-                elif G == 2:
-                    file_name = "room_info_girls.txt"
-                    bed1 = "G1"
-                    bed2 = "G2"
-                    bed3 = "G3"
-                elif G == 0:
-                    file_name = "room_info_others.txt"
-                    bed1 = "O1"
-                    bed2 = "O2"
-                    bed3 = "O3"
-                else:
-                    file_name = "room_info_boys.txt"
-                    bed1 = "B1"
-                    bed2 = "B2"
-                    bed3 = "B3"
-                f1 = open("student_info.txt", "a")
-                f2 = open(file_name,"a")
+                file_name, (bed1, bed2, bed3) = room_file_for(G)
                 n = str(fir_name_entry.get()) + " "
                 b = str(r4.get()).upper()
                 ln = str(last_name_entry.get()).lower()
@@ -311,43 +332,37 @@ def main():
                 v = str(vehicle_entry.get()).lower()
                 da = date().lower()
                 rom = str(r2.get()).lower()
-                f1.write(
-                    c + "," + n + ln + "," + f + "," + m + "," + d + "," + e + "," + w + "," + v + "," + da + "," + b + "," + rom + "," + "\n")
-                f1.close()
-                fobj = open(file_name, "r")
-                fdata_ls = fobj.readlines()
-                fobj.close()
+                try:
+                    append_line(
+                        "student_info.txt",
+                        c + "," + n + ln + "," + f + "," + m + "," + d + "," + e + "," + w + "," + v + "," + da + "," + b + "," + rom + "," + "\n")
+                except OSError as exc:
+                    report_error("Saving the student", exc)
+                    return
+                try:
+                    fdata_ls = read_lines(file_name)
+                except OSError as exc:
+                    report_error(f"Reading {file_name}", exc)
+                    return
                 rdate = date()
-                fobj = open(file_name, "w")
                 if b == bed1:
-                    for oneline in fdata_ls:
-                        if oneline.startswith(rom + ",") and oneline.__contains__(","+bed1):
-                            # write date
-                            new_oneline = oneline.replace(","+bed1+",", "," + c + ",")
-                            new_oneline2 = new_oneline.replace(",NOT,", "," + rdate + ",")
-                            fobj.write(new_oneline)
-                        else:
-                            fobj.write(oneline)
+                    bed = bed1
+                elif b == bed2:
+                    bed = bed2
                 else:
-                    if b == bed2:
-                        for oneline in fdata_ls:
-                            if oneline.startswith(rom + ",") and oneline.__contains__(","+bed2):
-                                # write date
-                                new_oneline = oneline.replace(","+bed2+"," , "," + c + ",")
-                                new_oneline2 = new_oneline.replace(",NOT," , "," + rdate + ",")
-                                fobj.write(new_oneline)
-                            else:
-                                fobj.write(oneline)
+                    bed = bed3
+                updated_lines = []
+                for oneline in fdata_ls:
+                    if oneline.startswith(rom + ",") and "," + bed in oneline:
+                        new_oneline = oneline.replace("," + bed + ",", "," + c + ",")
+                        updated_lines.append(new_oneline.replace(",NOT,", "," + rdate + ","))
                     else:
-                        for oneline in fdata_ls:
-                            if oneline.startswith(rom + ",") and oneline.__contains__(","+bed3):
-                                # write date
-                                new_oneline = oneline.replace(","+bed3+"," , "," + c + ",")
-                                new_oneline2 = new_oneline.replace(",NOT," , "," + rdate + ",")
-                                fobj.write(new_oneline)
-                            else:
-                                fobj.write(oneline)
-                fobj.close()
+                        updated_lines.append(oneline)
+                try:
+                    rewrite_lines(file_name, updated_lines)
+                except OSError as exc:
+                    report_error(f"Updating {file_name}", exc)
+                    return
 
                 l = Label(base, text="Student Added Successfully....!", font=("Arial 15 bold"), bg='silver',
                           fg="black")
@@ -402,44 +417,30 @@ def main():
         b.place(x=840, y=350)
         c.place(x=950, y=350)
         def add():
-            file_name = ""
-            bed1 = bed2 = bed3 = None
             r = (rm_n_entry.get())
-            if G==1:
-                bed1 = "B1"
-                bed2 = "B2"
-                bed3 = "B3"
-                file_name = "room_info_boys.txt"
-                f2 = open(file_name, "r")
-            if G==2:
-                bed1 = "G1"
-                bed2 = "G2"
-                bed3 = "G3"
-                file_name = "room_info_girls.txt"
-                f2 = open(file_name, "r")
-            if G==0:
-                bed1 = "O1"
-                bed2 = "O2"
-                bed3 = "O3"
-                file_name = "room_info_others.txt"
-                f2 = open(file_name, "r")
-            all_lines = f2.readlines()
+            file_name, (bed1, bed2, bed3) = room_file_for(G)
+            try:
+                all_lines = read_lines(file_name)
+            except OSError as exc:
+                report_error(f"Reading {file_name}", exc)
+                return
             count = 0
             for i in all_lines:
-                temp = str(i)
-                one_line = temp.split(',')
+                one_line = parse_record(file_name, i, 1)
+                if one_line is None:
+                    continue
                 if one_line[0] == r:
                     l = Label(base, text="Room Is Already Addded....!", font=("Arial 25 bold"), bg='silver',
                               fg="black")
                     l.place(x=650, y=600)
-                    f2.close()
                     count = 2
-            f2.close()
             if count != 2:
                 q = "NOT"
-                f1 = open(file_name, "a")
-                f1.write(r + "," + bed1 + "," + bed2 + "," + bed3 + "," + q + "," + "\n")
-                f1.close()
+                try:
+                    append_line(file_name, r + "," + bed1 + "," + bed2 + "," + bed3 + "," + q + "," + "\n")
+                except OSError as exc:
+                    report_error(f"Adding the room to {file_name}", exc)
+                    return
                 l = Label(base, text="ROOM Successfully Added....!", font=("Arial 25 bold"), bg='silver',
                           fg="black")
                 l.place(x=650, y=600)
@@ -471,9 +472,11 @@ def main():
             Id = str(out_time_entry.get())
             pur1 = str(purpose_entry.get())
             t = date()
-            f1 = open("inouttime.txt", "a")
-            f1.write(Id + "," + pur1 + "," + t + "," + "OUTTIME" + "," + "REMARK" + "\n")
-            f1.close()
+            try:
+                append_line("inouttime.txt", Id + "," + pur1 + "," + t + "," + "OUTTIME" + "," + "REMARK" + "\n")
+            except OSError as exc:
+                report_error("Saving the outtime entry", exc)
+                return
             done = Label(base, text="Successfull...!", font=("Arial 20 bold"), bg="silver", fg="black")
             done.place(x=1200, y=220)
 
@@ -498,20 +501,23 @@ def main():
 
         def search_outtime():
             s_id = str(in_time_entry.get())
-            fobj = open("inouttime.txt", "r")
-            fdata_ls = fobj.readlines()
+            try:
+                fdata_ls = read_lines("inouttime.txt")
+            except OSError as exc:
+                report_error("Reading inouttime.txt", exc)
+                return
             count = 1
             for oneline in fdata_ls:
                 if oneline.startswith(s_id + ",") and oneline.__contains__(",OUTTIME,"):
-                    # write date
+                    y = parse_record("inouttime.txt", oneline, 4)
+                    if y is None:
+                        continue
                     count = 2
-                    y = oneline.split(",")
                     tv = StringVar()
                     tv.set(y[2] + "     " + y[3])
                     ot = Entry(base, width=20, textvariable=tv, font=("Arial 20 bold"))
                     ot.place(x=680, y=550)
                     break
-            fobj.close()
             if count == 1:
                 tv = StringVar()
                 tv.set("Invalid Id")
@@ -521,21 +527,26 @@ def main():
         def save2():
             sel_opt = str(r_sel.get())
             s_id = str(in_time_entry.get())
-            fobj = open("inouttime.txt", "r")
-            fdata_ls = fobj.readlines()
-            fobj.close()
+            try:
+                fdata_ls = read_lines("inouttime.txt")
+            except OSError as exc:
+                report_error("Reading inouttime.txt", exc)
+                return
             rdate = date()
             count = 1
-            fobj = open("inouttime.txt", "w")
+            updated_lines = []
             for oneline in fdata_ls:
                 if oneline.startswith(s_id + ",") and oneline.__contains__(",OUTTIME,"):
-                    # write date
                     new_oneline = oneline.replace(",OUTTIME,", "," + rdate + ",")
-                    new_oneline2 = new_oneline.replace(",REMARK", "," + sel_opt + ",")
-                    fobj.write(new_oneline2)
+                    updated_lines.append(new_oneline.replace(",REMARK", "," + sel_opt + ","))
                     count = 2
                 else:
-                    fobj.write(oneline)
+                    updated_lines.append(oneline)
+            try:
+                rewrite_lines("inouttime.txt", updated_lines)
+            except OSError as exc:
+                report_error("Saving the intime entry", exc)
+                return
             if count == 2:
                 done = Label(base, text="Successful...!", font=("Arial 20 bold"), bg="silver", fg="black")
                 done.place(x=700, y=720)
@@ -543,7 +554,6 @@ def main():
                 done = Label(base, text="Please Give Correct Information", font=("Arial 20 bold"), bg="silver",
                              fg="black")
                 done.place(x=600, y=720)
-            fobj.close()
 
         sear_ot = Button(base, text="Search Outtime", font=("Arial 18 bold"), bg="white", command=search_outtime)
         sear_ot.place(x=1050, y=520)
@@ -602,9 +612,11 @@ def main():
                 vadd = str(v_address_entry.get())
                 sn = str(st_name_entry.get())
                 d = str(date())
-                fp = open("visitor_info.txt", "a")
-                fp.write(sn + "," + vn + "," + vcon + "," + vr + "," + vadd + "," + d + "," + "\n")
-                fp.close()
+                try:
+                    append_line("visitor_info.txt", sn + "," + vn + "," + vcon + "," + vr + "," + vadd + "," + d + "," + "\n")
+                except OSError as exc:
+                    report_error("Saving the visitor", exc)
+                    return
                 s = Label(base, text="Successfull...!", font=("Arial 20 bold"), bg="dark slate grey", fg="white",
                           padx=100)
                 s.place(x=1100, y=700)
@@ -612,14 +624,18 @@ def main():
             reset_btn = Button(base, text="Reset", font=("Arial 20 bold"), command=reset)
             reset_btn.place(x=1340, y=280)
             s_n = str(st_name_entry.get())
-            fobj = open("student_info.txt", "r")
-            fdata_ls = fobj.readlines()
+            try:
+                fdata_ls = read_lines("student_info.txt")
+            except OSError as exc:
+                report_error("Reading student_info.txt", exc)
+                return
             count = 1
             for oneline in fdata_ls:
                 if oneline.__contains__("," + s_n + ","):
-                    # write date
+                    y = parse_record("student_info.txt", oneline, 12)
+                    if y is None:
+                        continue
                     count = 2
-                    y = oneline.split(",")
                     tv = StringVar()
                     tv.set(y[11])
                     ot_name = Label(base, text="Room No.", font=("Arial 20 bold"), bg="silver")
@@ -629,7 +645,6 @@ def main():
                     add_btn = Button(base, text="Add Visitor", font=("Arial 20 bold"), command=add_visitor)
                     add_btn.place(x=1100, y=500)
                     break
-            fobj.close()
             if count == 1:
                 tv = StringVar()
                 tv.set("Invalid Name")
@@ -659,11 +674,15 @@ def main():
             h2.place(x=723, y=150)
 
             students = []
-            f1 = open("student_info.txt", "r")
-            all_lines = f1.readlines()
+            try:
+                all_lines = read_lines("student_info.txt")
+            except OSError as exc:
+                report_error("Reading student_info.txt", exc)
+                return
             for i in all_lines:
-                temp = str(i)
-                one_line = temp.split(',')
+                one_line = parse_record("student_info.txt", i, 12)
+                if one_line is None:
+                    continue
                 t = []
                 t.append(one_line[11])
                 t.append(one_line[1])
@@ -705,12 +724,16 @@ def main():
 
             def search():
                 r_no = str(l1_entry.get())
-                f1 = open("student_info.txt", "r")
-                all_lines = f1.readlines()
+                try:
+                    all_lines = read_lines("student_info.txt")
+                except OSError as exc:
+                    report_error("Reading student_info.txt", exc)
+                    return
                 r_info = []
                 for i in all_lines:
-                    temp = str(i)
-                    one_line = temp.split(',')
+                    one_line = parse_record("student_info.txt", i, 12)
+                    if one_line is None:
+                        continue
                     if one_line[11] == r_no:
                         temp = []
                         temp.append(one_line[10])
@@ -722,8 +745,8 @@ def main():
                            fg="white", padx=270, pady=5)
                 h1.place(x=720, y=250)
 
-                h1 = "Bed No.              Name                 Contact                Workplace"
-                h2 = Label(base, text=h2, font=("Arial 20 bold"), bg="dark orange", fg="white")
+                header = "Bed No.              Name                 Contact                Workplace"
+                h2 = Label(base, text=header, font=("Arial 20 bold"), bg="dark orange", fg="white")
                 h2.place(x=723, y=300)
                 x1co = 780
                 y1co = 400
@@ -810,9 +833,11 @@ def main():
             reas = str(reason_entry.get())
             rdate = str(date_entry.get())
             current_date = date()
-            fopen = open("leave_applications.txt", "a")
-            fopen.write(i + "," + n + "," + r + "," + m + "," + reas + "," + current_date + "," + rdate + "," + "\n")
-            fopen.close()
+            try:
+                append_line("leave_applications.txt", i + "," + n + "," + r + "," + m + "," + reas + "," + current_date + "," + rdate + "," + "\n")
+            except OSError as exc:
+                report_error("Submitting the leave application", exc)
+                return
             success = Label(base, text="Submit Successfully..!", font=("Arial 20 bold"), fg="green", bg="white")
             success.place(x=700, y=700)
 
